@@ -204,7 +204,7 @@ userland and an HTTP server.
 * Live status polling (machine state, print state, layers, elapsed/remaining time, filename)
 * Resin temperature sensors (vat temp, target temp, heater state — with °C/°F conversion)
 * Live camera (RTSP stream via the printer's `/api/printer/livecamera` endpoint; TCP transport by default for cross-subnet reliability, UDP optional in printer settings)
-* Chamber Snapshot for an on-demand still. Zoom with **+** and **−**, the mouse wheel or a pinch. Drag to pan and tap the percentage to reset.
+* Chamber Snapshot for an on-demand still. Tap **1:1** when available to see the original pixels. Zoom with **+** and **−**, the mouse wheel or a pinch. Drag to pan and tap the percentage to reset.
 * File upload to the printer's local storage (`jupiter2_upload` service)
 * Print history with thumbnails (`/api/history`)
 * File listing (port 80 fallback when `/api/files` is unavailable)
@@ -237,7 +237,20 @@ filename unless you enter another one. Printing stays off by default.
 Home Assistant needs temporary space for the file. The card sends up to 50 MiB
 at a time, and the service removes the temporary files after success or failure.
 Automations can still pass `file_path` to `elegoo_printer.jupiter2_upload` to
-read an existing file on the Home Assistant host. That file is preserved.
+read an existing file on the Home Assistant host. User-triggered host-path
+uploads require an administrator. Internal automations are also permitted.
+The resolved file must be inside a directory Home Assistant allows, and
+the original is preserved. For a dedicated print directory, add this under
+your existing `homeassistant:` configuration and restart Home Assistant.
+
+```yaml
+homeassistant:
+  allowlist_external_dirs:
+    - "/config/prints"
+```
+
+Allow only the print directory. Browser-selected uploads require no directory
+configuration.
 
 **Network Requirements:**
 - Printer and Home Assistant must be on the same network/subnet

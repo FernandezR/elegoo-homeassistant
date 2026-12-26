@@ -1166,7 +1166,9 @@ class ElegooStreamCamera(ElegooVideoStreamLifecycle, Camera):
         # subnets). UDP is optional for same-subnet setups (lower latency).
         # Other printers use UDP to match Lychee's behaviour.
         entry = coordinator.config_entry
-        transport = entry.data.get(CONF_RTSP_TRANSPORT, "udp")
+        transport = entry.options.get(
+            CONF_RTSP_TRANSPORT, entry.data.get(CONF_RTSP_TRANSPORT, "udp")
+        )
         self._extra_ffmpeg_arguments = (
             f"-rtsp_transport {transport} -fflags nobuffer -err_detect ignore_err"
         )
@@ -1295,13 +1297,16 @@ class ElegooStreamCamera(ElegooVideoStreamLifecycle, Camera):
                     CONF_RTSP_TRANSPORT,
                     entry.data.get(CONF_RTSP_TRANSPORT, DEFAULT_RTSP_TRANSPORT),
                 )
-                stream_url = shlex.join(
-                    ["-rtsp_transport", transport, "-i", stream_url]
+                # Preserve fine detail for zooming without resizing the frame.
+                # FFmpeg's default minimum quantizer otherwise clamps q=1 to 2.
+                return await async_get_image(
+                    self.hass,
+                    input_source=shlex.join(
+                        ["-rtsp_transport", transport, "-i", stream_url]
+                    ),
+                    extra_cmd="-qmin 1 -q:v 1",
                 )
-            return await async_get_image(
-                self.hass,
-                input_source=stream_url,
-            )
+            return await async_get_image(self.hass, input_source=stream_url)
         except Exception as e:  # noqa: BLE001
             LOGGER.error(
                 "Failed to get camera image via ffmpeg (ffmpeg may be missing): %s", e
