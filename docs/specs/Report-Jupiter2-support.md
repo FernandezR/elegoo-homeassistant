@@ -24,6 +24,7 @@ on this firmware.
 | File handling | Home Assistant reads temporary parts as one print file and removes them when the service finishes. Host paths require admin or internal automation context and a resolved path in an allowed directory. | Allow temporary space for browser uploads. Add the print directory to `allowlist_external_dirs` for existing `file_path` automations. Their source files are preserved. |
 | Print times | Current, Remaining and Total Print Time keep their entity IDs and now show text such as `1 hr 40 mins`. | **Update numeric automations** to read the `minutes`, `seconds` or `milliseconds` attribute. |
 | Chamber Light | The same read-only sensor now displays **On** or **Off**. | Existing on/off triggers still work. |
+| Remaining Memory | Numeric storage readings use GB at 1 GB or above and MB below that threshold. | Existing sensors follow the automatic selection unless a display unit was explicitly chosen in Home Assistant. |
 | Chamber Snapshot | Opening the image entity captures a still. The refresh icon and reopening the dialog each request a new frame. | Enable **Chamber Camera** and **Chamber Snapshot**. Open the snapshot on the device page. |
 | Temperatures | The integration supplies Celsius readings. Home Assistant converts them for display. | Choose the display unit in Home Assistant. |
 | Controls | Jupiter 2 has dedicated Pause, Resume and Stop buttons with state-dependent availability. | Use the touchscreen on the tested firmware. |
@@ -190,9 +191,13 @@ accepts an entire large file in one request.
 `GET /api/space` supplies free space in bytes during status refresh. The Jupiter
 mapper multiplies this value by eight for the shared `RemainingMemory` model
 and sensor, whose native unit is bits. This preserves the reported capacity
-when Home Assistant converts it to MB or GB. The uploader does not perform a
-separate free-space check before sending a file. Section 4.4 covers temporary
-storage and cleanup.
+when Home Assistant converts it to MB or GB. Remaining Memory suggests GB at
+1,000,000,000 bytes or above and MB below that threshold, updating the saved
+suggestion when the threshold is crossed. Explicit user unit selections take
+priority. This display behavior applies to the shared sensor on all printer
+models, and values remain numeric. The uploader does not perform a separate
+free-space check before sending a file. Section 4.4 covers temporary storage
+and cleanup.
 
 ### 2.6 Print control
 
@@ -551,7 +556,7 @@ require a numeric sensor state can no longer use these text states directly.
 | Stop Print | Available when machine status is printing or print status is paused |
 | Camera | Standard resin camera entity using FFmpeg. Setup chooses the initial enabled state. |
 | Chamber Snapshot | Jupiter 2 image entity with the same initial enabled setting as the camera. Open it, refresh or reopen to capture one frame. |
-| History and thumbnails | The image platform registers Cover Image for Jupiter HTTP independently of its V1 protocol designation. Current prints match history by filename, state and start time, retaining the printer UUID and details. History JPEGs use `data:image/jpeg;base64,` URLs that the shared API decodes locally. Empty thumbnails stay absent. There is no separate Jupiter 2 print-history sensor. |
+| History and thumbnails | Cover Image shows the slicer's model preview, using the current print's history details or the latest history entry while idle. It publishes an image link only after a thumbnail is loaded. New jobs clear the previous model's image and refresh when their history details arrive. The image platform registers it for Jupiter HTTP independently of its V1 protocol designation. History JPEGs use `data:image/jpeg;base64,` URLs that the shared API decodes locally. There is no separate Jupiter 2 print-history sensor. |
 | Printer files | Listing and deletion exist as client methods. The CC2 file selector and cleanup service do not apply to this printer. |
 
 The dedicated Jupiter 2 button set excludes FDM controls. Upload and start are
@@ -606,18 +611,23 @@ make lint
 make test
 ```
 
-Formatting and lint passed. The full suite reported **1,375 passed, 12 warnings**
-and no failures. The **176 Jupiter 2 tests** below are included in that total.
+Formatting and lint passed. The full suite reported **1,392 passed, 12 warnings**
+and no failures. The **184 Jupiter 2 tests** below are included in that total.
 
 | Module in `jupiter2/tests/` | Tests | Scope |
 | --- | ---: | --- |
 | `test_status_mapping.py` | 70 | Status codes, resin warning-state validation, lowering progress, stale-progress guards, layers, temperatures, film counters, light labels, duration text, free-storage unit conversion, attributes and unchanged behavior for other printers |
 | `test_client.py` | 27 | Login, binding refusal, coordinator polling, authentication recovery, disconnect, request bodies, session loss, JPEG decoding, current-task matching, repeated filenames, refresh and fallback |
+| `test_cover_image.py` | 8 | Idle history preview, missing thumbnails, new-job cache clearing, history arrival, active jobs without filenames, other transports and refresh cleanup |
 | `test_discovery.py` | 7 | Directed discovery, missing camera, unreachable host, invalid responses and list conversion |
 | `test_upload.py` | 12 | Single and multiple chunks, headers, empty or missing files, failed completion, HTTP errors, abort after a lost start reply and original-error preservation when abort fails |
 | `test_upload_service.py` | 35 | Admin checks, allowed directories, traversal and symlinks, frontend upload IDs, source validation, byte order, checksum, cleanup, login refusal, optional print start and preserved host files |
 | `test_snapshot.py` | 17 | On-demand capture, JPEG quality, camera renames, saved RTSP transport for snapshots and live video, transport fallbacks, live viewers, concurrent reads, errors, retry and printer selection |
 | `test_ws_bridge.py` | 8 | Upload and snapshot registration, version updates, YAML mode, manifest dependencies, transport detection and removal with one or multiple entries |
+
+The shared `tests/test_memory_units.py` adds nine cases for the MB/GB threshold,
+numeric conversion, existing registry suggestions, repeated updates and manual
+unit overrides. These are also included in the full-suite total.
 
 ## 7. Known limitations and remaining verification
 
